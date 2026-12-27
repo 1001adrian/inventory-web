@@ -1,16 +1,51 @@
-# Inventory / Stock Control (Web)
+# 📦 Inventory Control — DDD + Object Calisthenics in vanilla JavaScript
 
-## Live demo
+![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?logo=javascript&logoColor=black)
+![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen)
+![Dependencies](https://img.shields.io/badge/dependencies-zero-blue)
+![Test runner](https://img.shields.io/badge/test%20runner-node%20--test-339933?logo=nodedotjs&logoColor=white)
 
-https://1001adrian.github.io/inventory-web/
+> ## 🚀 [Live demo — open it in your browser](https://1001adrian.github.io/inventory-web/)
+>
+> No install, no sign-up, no backend: register products, watch low-stock
+> alerts fire, filter and sort, then export and re-import the whole
+> inventory as JSON. Everything runs client-side and persists in your
+> browser's `localStorage`.
 
-> **About this project:** This is a teaching/study project created in December 2026
-> as portfolio material. It is based on topics commonly taught in Brazilian
+**A complete stock-control application with zero dependencies and no build
+step — engineered like it matters.** The domain is modeled with
+Domain-Driven Design (bounded context, ubiquitous language, an aggregate
+root that protects every invariant, value objects, domain services, a
+repository port) merged with Jeff Bay's Object Calisthenics (no `else`, no
+getters, first-class collections, at most two instance variables per class).
+Corrupted saved data is salvaged instead of crashing the app, JSON import is
+strict and all-or-nothing with every schema problem reported at once, and
+38 dependency-free tests pin the behavior down.
+
+### Highlights
+
+- 🏛️ **Aggregate root `Inventory`** — every change returns a new aggregate,
+  so a rejected operation can never half-apply or corrupt saved data.
+- 🚨 **Low-stock policy** — a global threshold with per-product overrides,
+  flagged with a badge, never color alone.
+- 🔎 **Combined search, category filter, low-stock filter and sorting**,
+  implemented as specifications over a first-class collection.
+- 💾 **Corruption-tolerant persistence** — invalid records are skipped,
+  settings fall back safely, the original corrupted text is kept as backup,
+  and legacy records from the first version still load.
+- 📤 **Strict, versioned JSON import/export** — unknown fields and duplicate
+  products are rejected with all problems listed together.
+- ♿ **Accessible by default** — labelled controls, live regions, visible
+  focus, dark-mode aware, responsive.
+
+> **Honest context:** This is a teaching/study project created in December
+> 2026 as portfolio material, based on topics commonly taught in Brazilian
 > programming courses and on subjects I teach (web programming, REST APIs,
-> relational databases and C# for beginners). It is not production software,
-> has no clients, and was not developed over months. The features and the
-> Domain-Driven Design + Object Calisthenics work described below were also
-> done in December 2026, as study exercises on top of the original version.
+> relational databases and C# for beginners). It is not production
+> software, has no clients, and was not developed over months. The DDD +
+> Object Calisthenics modeling described below was also done in December
+> 2026, as study exercises on top of the original version. The engineering
+> rigor is real; the production history is not claimed.
 
 ## Features
 
@@ -46,12 +81,18 @@ https://1001adrian.github.io/inventory-web/
 
 ## How to run
 
-Open `index.html` in a browser. There is no build step and no dependency.
-Tests (domain logic and application service, Node's built-in runner):
+**Fastest path:** open the [live demo](https://1001adrian.github.io/inventory-web/).
+
+Or run it locally — no build step, no dependency to install:
 
 ```sh
+git clone https://github.com/1001adrian/inventory-web.git
+cd inventory-web
 node --test
 ```
+
+Then open `index.html` in a browser. The 38 tests cover the domain logic
+and the application service with Node's built-in test runner.
 
 ## Import/export format
 
@@ -90,6 +131,17 @@ records as above) and `inventory-settings`
 (`{"globalLowStockThreshold": 5}`).
 
 ## Architecture: DDD merged with Object Calisthenics
+
+```mermaid
+flowchart TD
+    UI["UI adapter — app.js<br/>InventoryPage · InventoryController"] --> APP["Application service<br/>InventoryApplicationService"]
+    APP --> AGG["Aggregate root — Inventory<br/>ProductCollection + LowStockPolicy"]
+    AGG --> VO["Value objects<br/>ProductName · Category · Quantity<br/>StockAdjustment · SearchTerm · SortOrder"]
+    APP --> SVC["Domain services<br/>ProductQueryService · Import · Export"]
+    APP --> PORT["Repository port<br/>load / save"]
+    PORT --> LS["localStorage adapter<br/>corruption-tolerant snapshot codec"]
+    PORT --> MEM["In-memory adapter<br/>used by tests"]
+```
 
 ### Bounded context
 
@@ -226,6 +278,31 @@ plain records exist only inside snapshots/import/export JSON; and
 
 All of it is study/portfolio work from December 2026 — no clients, no
 production use, no months of development history behind it.
+
+## Design decisions
+
+- **Immutable aggregate transitions.** `registerProduct`, `adjustStockOf`
+  and friends return a new `Inventory` instead of mutating in place. A
+  validation failure therefore leaves both the in-memory state and the
+  persisted data exactly as they were — no rollback logic anywhere.
+- **Persist before swapping state.** The application service writes through
+  the repository first and only then adopts the new aggregate, so a storage
+  failure (quota, private mode) keeps the previous, consistent state on
+  screen.
+- **Import is a preview, not a leap of faith.** The file is fully validated
+  into a candidate aggregate first; the current inventory is replaced only
+  after explicit confirmation, and every schema problem is reported at once
+  instead of failing on the first one.
+- **Salvage, don't crash.** Stored data is untrusted input: valid products
+  load, invalid or duplicated ones are skipped, corrupted settings fall
+  back to defaults, and the original text is preserved under a backup key
+  with a visible notice.
+- **No framework, no build, no dependencies.** The interesting problems here
+  are modeling problems; vanilla JavaScript plus `node --test` keeps the
+  focus on the domain and makes the demo a single static page.
+- **Tell-don't-ask over getters.** Objects announce themselves to presenters
+  and append their own descriptions; state lives in private `#fields`. The
+  few boolean queries that exist expose decisions, not data.
 
 ## Limitations
 

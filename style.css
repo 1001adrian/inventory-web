@@ -1,45 +1,88 @@
 :root {
   color-scheme: light dark;
-  --background: #ffffff;
-  --surface: #f4f4f5;
-  --text: #1a1a1a;
-  --muted: #44484d;
-  --border: #8a8f98;
+  --background: #eef1f6;
+  --surface: #ffffff;
+  --surface-raised: #f7f9fc;
+  --text: #14181f;
+  --muted: #454c59;
+  --border: #c3cad6;
+  --border-strong: #6b7484;
   --accent: #0b5394;
-  --danger: #b00020;
+  --accent-strong: #083d6e;
+  --accent-contrast: #ffffff;
+  --danger: #a3001b;
   --danger-surface: #fdecea;
-  --success: #146c2e;
+  --success: #0f5c27;
+  --success-surface: #e6f4ea;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 8px 24px rgba(16, 24, 40, 0.08);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #16181d;
-    --surface: #22252d;
-    --text: #f2f3f5;
-    --muted: #c3c8d1;
-    --border: #7d8590;
+    --background: #10131a;
+    --surface: #1a1f2a;
+    --surface-raised: #222938;
+    --text: #f2f4f8;
+    --muted: #c0c7d4;
+    --border: #39415a;
+    --border-strong: #7d8590;
     --accent: #7db8e8;
+    --accent-strong: #a8d2f2;
+    --accent-contrast: #0b1526;
     --danger: #ff9d9d;
     --danger-surface: #4a1f24;
     --success: #8fd6a4;
+    --success-surface: #173324;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
   }
 }
 * { box-sizing: border-box; }
 body {
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   margin: 0;
   background: var(--background);
   color: var(--text);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 main {
-  max-width: 56rem;
+  max-width: 60rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  padding: 2.5rem 1rem 3.5rem;
 }
+h1 {
+  font-size: clamp(1.9rem, 4.5vw, 2.6rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.35rem;
+}
+.subtitle {
+  color: var(--muted);
+  font-size: 1.05rem;
+  margin: 0 0 1.25rem;
+  max-width: 42rem;
+}
+#summary {
+  display: inline-block;
+  font-weight: 700;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  margin: 0 0 0.75rem;
+  box-shadow: var(--shadow);
+}
+#summary:empty { display: none; }
 section {
-  border-top: 1px solid var(--border);
-  margin-top: 1.75rem;
-  padding-top: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.5rem;
 }
 form, .controls {
   display: flex;
@@ -51,29 +94,47 @@ form, .controls {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
+  flex: 1 1 11rem;
 }
 .checkbox-field {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
-  padding-bottom: 0.45rem;
+  flex: 0 1 auto;
+  padding-bottom: 0.6rem;
+}
+.checkbox-field input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--accent);
 }
 label { font-weight: 600; }
 input, select, button {
   font: inherit;
   color: inherit;
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  padding: 0.45rem 0.6rem;
+  background: var(--surface-raised);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  min-height: 2.75rem;
 }
+input:hover, select:hover { border-color: var(--accent); }
 button {
-  background: var(--surface);
+  background: var(--surface-raised);
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 650;
+  padding-inline: 1rem;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
 }
 button:hover { border-color: var(--accent); }
+button:active { transform: translateY(1px); }
+button[type="submit"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+button[type="submit"]:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -82,43 +143,77 @@ button:hover { border-color: var(--accent); }
   color: var(--muted);
   font-size: 0.9rem;
   margin: 0;
-  max-width: 22rem;
+  max-width: 24rem;
 }
-#summary { font-weight: 600; }
-#status { color: var(--success); min-height: 1.45em; }
+#status {
+  color: var(--success);
+  font-weight: 600;
+  min-height: 1.5em;
+  margin: 0.25rem 0;
+}
+#status:not(:empty) {
+  background: var(--success-surface);
+  border: 1px solid var(--success);
+  border-radius: 0.55rem;
+  padding: 0.6rem 0.9rem;
+}
 #error {
   color: var(--danger);
+  font-weight: 600;
   white-space: pre-line;
+  margin: 0.25rem 0;
 }
 #error:not(:empty) {
   background: var(--danger-surface);
-  border: 1px solid var(--danger);
-  border-radius: 0.375rem;
+  border: 1.5px solid var(--danger);
+  border-radius: 0.55rem;
   padding: 0.75rem 1rem;
+}
+#empty-state {
+  color: var(--muted);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  text-align: center;
+  margin: 1rem 0;
 }
 #list {
   list-style: none;
-  margin: 1rem 0;
+  margin: 1rem 0 0;
   padding: 0;
+  display: grid;
+  gap: 0.6rem;
 }
 #list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  background: var(--surface-raised);
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding: 0.6rem 0.8rem;
-  margin-bottom: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
 }
-#list .description { margin-right: auto; }
-#list li.low .description { font-weight: 600; }
+#list li.low { border-color: var(--danger); }
+#list .description { margin-right: auto; font-size: 1.02rem; }
+#list li.low .description { font-weight: 650; }
+#list button { min-height: 2.5rem; }
 .low-stock-badge {
   background: var(--danger-surface);
   color: var(--danger);
-  border: 1px solid var(--danger);
+  border: 1.5px solid var(--danger);
   border-radius: 999px;
   font-size: 0.85rem;
-  font-weight: 700;
-  padding: 0.1rem 0.6rem;
+  font-weight: 750;
+  padding: 0.12rem 0.65rem;
+}
+@media (max-width: 40rem) {
+  main { padding: 1.5rem 0.75rem 2.5rem; }
+  section { padding: 1rem; }
+  .field { flex-basis: 100%; }
+  form button, .controls button { flex: 1 1 100%; }
+  #list .description { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none; animation: none; }
 }
