@@ -1,49 +1,237 @@
 # Inventory / Stock Control (Web)
+
 > **About this project:** This is a teaching/study project created in December 2026
 > as portfolio material. It is based on topics commonly taught in Brazilian
 > programming courses and on subjects I teach (web programming, REST APIs,
 > relational databases and C# for beginners). It is not production software,
-> has no clients, and was not developed over months.
+> has no clients, and was not developed over months. The features and the
+> Domain-Driven Design + Object Calisthenics work described below were also
+> done in December 2026, as study exercises on top of the original version.
 
-## What it demonstrates
-- HTML/CSS/JavaScript front-end with `localStorage` persistence
-- Pure logic module (`logic.js`) separated from DOM code, tested with Node's test runner
-- CRUD, search and low-stock highlighting
+## Features
+
+- Register products with a name, a category (free text, with suggestions from
+  existing categories; empty means `Uncategorized`), a quantity and an
+  optional per-product low-stock alert level.
+- Low-stock highlighting driven by a configurable **global threshold**
+  (default 5) that each product can override. A product is low stock when its
+  quantity is at or below its effective threshold. Low stock is shown with a
+  "Low stock" badge, not color alone.
+- Increase/decrease quantity (never below zero) and remove products.
+- Search by name, filter by category, filter low-stock only, and sort by name
+  (A–Z / Z–A), quantity (lowest/highest first) or category then name.
+  Filters combine; quantity ties are broken by name.
+- Validation with clear messages: required name (max 80 characters), category
+  (max 40), whole-number quantities/thresholds between 0 and 1,000,000, and
+  no duplicate product with the same name **and** category (compared
+  case-insensitively; the same name in different categories is allowed).
+  A rejected change leaves the inventory and the saved data untouched.
+- Export/import JSON (see format below). Import is strict and
+  all-or-nothing: every schema problem is reported at once and the current
+  inventory is kept; a valid file asks for confirmation before replacing it.
+- Robust `localStorage` persistence: corrupted saved data never breaks the
+  app. Invalid or duplicated saved products are skipped while valid ones
+  load, corrupted settings fall back to the default threshold, the original
+  corrupted text is kept under a `*-corrupted-backup` key, and a notice is
+  shown. Records saved by the first version (`{id, name, quantity}`) still
+  load, with default category and threshold.
+- Basic accessibility: labelled controls, hints linked with
+  `aria-describedby`, `role="status"`/`role="alert"` feedback regions,
+  descriptive `aria-label`s on row buttons, visible focus, an empty-state
+  message, dark-mode aware colors and a responsive layout.
+
 ## How to run
-Open `index.html` in a browser. Tests: `node --test`
-## Architecture decisions
-- No framework/build step: the lesson is DOM, events and state.
-- Logic is DOM-free so it can be unit-tested and later moved behind an API.
-## Object Calisthenics refactor (December 2026)
-In December 2026 the code was refactored to follow Jeff Bay's Object
-Calisthenics rules, as a study exercise. Behavior, UI and the `localStorage`
-record format (`{id, name, quantity}`) are unchanged. How each rule was applied:
+
+Open `index.html` in a browser. There is no build step and no dependency.
+Tests (domain logic and application service, Node's built-in runner):
+
+```sh
+node --test
+```
+
+## Import/export format
+
+Export downloads `inventory-export.json`:
+
+```json
+{
+  "version": 1,
+  "exportedAt": "2026-12-27T12:00:00.000Z",
+  "settings": { "globalLowStockThreshold": 5 },
+  "items": [
+    { "id": 1, "name": "Pen", "category": "Office", "quantity": 3, "lowStockThreshold": null },
+    { "id": 2, "name": "Apple", "category": "Food", "quantity": 8, "lowStockThreshold": 10 }
+  ]
+}
+```
+
+Import rules:
+
+- `version` must be `1`; unknown fields (root, `settings` or per product) are
+  rejected so typos surface instead of being silently dropped.
+- `settings` is optional; when present, `globalLowStockThreshold` must be an
+  integer between 0 and 1,000,000. `exportedAt` is optional text.
+- `items` is required, at most 10,000 products. Each product needs a positive
+  integer `id` (unique), non-empty `name` (max 80), integer `quantity`
+  (0–1,000,000), optional non-empty `category` (max 40, defaults to
+  `Uncategorized`) and optional `lowStockThreshold` (`null` or an integer
+  0–1,000,000). Duplicated name + category pairs are rejected.
+- A legacy plain array is also accepted, e.g.
+  `[{"id": 7, "name": "Pen", "quantity": 3}]`, with the defaults above.
+- All problems are listed together, e.g.
+  `items[0].quantity must be an integer between 0 and 1000000`.
+
+Persistence uses two `localStorage` keys: `inventory` (array of product
+records as above) and `inventory-settings`
+(`{"globalLowStockThreshold": 5}`).
+
+## Architecture: DDD merged with Object Calisthenics
+
+### Bounded context
+
+There is a single bounded context, **Inventory Management**: keeping track of
+what products exist, how many are in stock, and which ones are running low.
+Purchasing, pricing, suppliers and multi-user concerns are deliberately
+outside it, so there are no domain events, no integration with other contexts
+and no anti-corruption layer beyond the import/persistence codecs that
+translate external JSON into the domain model. If this ever grew a backend,
+the application service and repository port below are the seams where an API
+adapter would replace the `localStorage` one.
+
+### Ubiquitous language
+
+| Term | Meaning in this context |
+| --- | --- |
+| Product | Something tracked in stock, identified by name + category |
+| Category | Free-text grouping of products (`Uncategorized` by default) |
+| Quantity | Whole number of units in stock, never negative |
+| Stock adjustment | A signed change applied to a quantity, floored at zero |
+| Low stock | Quantity at or below the product's effective threshold |
+| Global low-stock threshold | Default alert level for every product (starts at 5) |
+| Low-stock threshold override | Optional per-product alert level replacing the global one |
+| Register product | Add a new product to the inventory |
+| Inventory | The whole stock picture: all products plus the low-stock policy |
+| Snapshot | Plain-record representation of the inventory for storage/export |
+
+These terms are the class and method names in the code
+(`registerProduct`, `adjustStockOf`, `changeGlobalLowStockThreshold`, …)
+and the words used in the UI.
+
+### Building blocks
+
+- **Aggregate root — `Inventory`** (`logic.js`): owns a `ProductCollection`
+  and a `LowStockPolicy`. Every change goes through the root
+  (`registerProduct`, `adjustStockOf`, `removeProduct`,
+  `changeGlobalLowStockThreshold`) and returns a new aggregate, so a rejected
+  change cannot half-apply. Tell-don't-ask: callers ask the aggregate to
+  append its summary, categories or low-stock class instead of pulling data
+  out of it.
+- **Entity — `InventoryItem`**: identity is a `ProductIdentifier`; two items
+  with the same name in different categories are different products.
+- **Value objects**: `ProductName`, `Category`, `Quantity`, `StockAdjustment`,
+  `SearchTerm`, `SortOrder`, `LowStockThresholdOverride`, `LowStockPolicy`,
+  `ProductDescription` (name + category), `StockLevel` (quantity + override)
+  and `InventorySnapshot`. Each validates itself on construction and carries
+  its own behavior (comparison, matching, low-stock assessment).
+- **First-class collection — `ProductCollection`**: wraps the product array
+  and nothing else; searching, category/low-stock filtering (via
+  `CategorySpecification`/`LowStockSpecification`), sorting and category
+  listing are its operations.
+- **Domain services**: `ProductQueryService` (search + filters + sort),
+  `InventoryImportService` (strict schema validation into a new aggregate)
+  and `InventoryExportService` (versioned JSON document). Stateless, and
+  separate from the aggregate because they coordinate several objects or an
+  external format.
+- **Repository (port)**: the domain/application layer only knows
+  `load(noticeHandler)` and `save(inventory)`. `LocalStorageInventoryRepository`
+  in `app.js` is the infrastructure adapter (with `InventorySnapshotCodec`
+  salvaging corrupted data); `InMemoryInventoryRepository` in `logic.js`
+  serves tests. The domain never touches `localStorage` or JSON directly,
+  except through snapshots at the boundary.
+- **Application service — `InventoryApplicationService`**: one method per use
+  case (register, increase/decrease, remove, change threshold, preview/accept
+  import, export, query). It persists through the repository *before*
+  swapping the in-memory aggregate, so a storage failure keeps the previous
+  state. Import is a preview first, so the UI can confirm the replacement.
+- **UI adapter — `app.js`**: `InventoryPage` (DOM reads/writes),
+  `InventoryItemRow`/`RowButton` (rendering) and `InventoryController`
+  (wiring events to use cases, showing status/error feedback).
+
+### Invariants protected by the aggregate
+
+- Product identifiers are unique positive integers, assigned by the
+  collection and never reused while the product exists.
+- No two products share the same name + category (case-insensitive,
+  whitespace-normalized) — enforced on registration, on import, when
+  salvaging stored data, and by `ProductCollection`'s constructor, so the
+  aggregate cannot be built in a duplicated state through any path.
+- Quantities and thresholds are integers between 0 and 1,000,000; stock
+  adjustments never drive a quantity below zero.
+- Names/categories are non-empty after trimming, within their length limits.
+
+### Object Calisthenics: where it holds and where DDD relaxed it
+
+The December 2026 refactor applied Jeff Bay's nine rules; this evolution kept
+them wherever they support the domain model:
 
 1. **One level of indentation per method** — guard clauses and extracted
-   methods instead of nested blocks.
-2. **No `else`** — early returns only.
-3. **Wrap all primitives and strings** — `ProductName`, `Quantity`,
-   `QuantityChange`, `SearchTerm` and `ItemIdentifier` validate and carry
-   their own behavior.
-4. **First-class collections** — `InventoryItems` wraps the item array and
-   holds nothing else; adding, adjusting, removing, searching and low-stock
-   filtering are its methods and return new collections.
-5. **One dot per line** — no chained calls; `this.#field.method()` is the
-   single call on its line, and DOM lookups are split into steps.
-6. **Don't abbreviate** — full names everywhere (`listItemElement`,
-   `quantityChange`, `elementIdentifier`); the stored record keeps the `id`
-   key only for `localStorage` compatibility.
-7. **Keep entities small** — every class is under 50 lines.
-8. **At most two instance variables per class** — e.g. an `InventoryItem`
-   is an `ItemIdentifier` plus a `ProductStock` (name + quantity).
-9. **No getters, setters or public properties** — all state is in private
-   `#fields`; objects are told what to do (`appendDescriptionTo`,
-   `appendLowStockClassTo`, `saveTo`) instead of being asked for data.
+   methods (validation checks are one small method per field).
+2. **No `else`** — early returns only, throughout `logic.js` and `app.js`.
+3. **Wrap primitives** — every domain primitive is a value object (above).
+4. **First-class collections** — `ProductCollection`, `CategoryList`,
+   `ValidationErrors`.
+5. **One dot per line** — no chained calls; intermediate results get names.
+6. **Don't abbreviate** — full ubiquitous names; the stored record keeps the
+   `id` key only for compatibility with previously saved data.
+7. **Keep entities small** — *relaxed where DDD needed room*: most classes
+   stay under 50 lines, but the aggregate root (56), `InventoryItem` (92,
+   mostly tell-don't-ask delegation), `ProductCollection` (83),
+   `InventoryImportService` (74), `InventorySnapshotCodec` (75),
+   `InventoryApplicationService` (66) and the UI adapter classes
+   (`InventoryPage`, `InventoryController`) exceed it. Splitting them further
+   would have scattered one use case or one validation flow across files for
+   the sake of a line count; the trade-off was documented instead.
+8. **At most two instance variables per class** — holds everywhere, including
+   the aggregate root (products + policy) and the application service
+   (aggregate + repository); composition (`ProductDescription`,
+   `StockLevel`) is how richer objects are built.
+9. **No getters/setters/public properties** — state is in private `#fields`;
+   objects are told what to do (`appendDescriptionTo`, `writeTo`,
+   `replaceInventoryIn`). Boolean queries (`isLowStock`, `hasCount`,
+   `hasAnyProducts`) exist for filtering, rendering and tests.
 
-Pragmatic exceptions, kept deliberate and small: DOM elements still expose
-browser properties (`textContent`, `className`, `onclick`, `value`) at the
-rendering boundary; raw input strings/numbers are wrapped into domain
-objects as soon as they are read; `InventoryItems.forEachItem` hands each
-item to the row renderer; boolean queries (`hasCount`, `isLowStock`) exist
-for tests and filtering; and serialization writes plain records at the
-storage boundary so previously saved data keeps loading.
+Pragmatic exceptions at the boundaries, kept deliberate and small: DOM
+elements expose browser properties (`textContent`, `value`, `checked`) in
+`app.js`; raw input is wrapped into value objects as soon as it is read;
+plain records exist only inside snapshots/import/export JSON; and
+`ProductCollection.forEachItem` hands each entity to the row renderer.
+
+## Evolution (December 2026, honestly)
+
+1. Initial version: CRUD + search + low-stock highlight over `localStorage`,
+   pure logic module separated from the DOM, Node tests.
+2. Object Calisthenics refactor: same behavior and storage format, model
+   rewritten around value objects and first-class collections.
+3. This evolution: categories, global/per-product low-stock thresholds,
+   sorting and combined filters, full validation (including duplicates),
+   strict JSON import/export with a versioned schema, corruption-tolerant
+   persistence with backups, accessibility improvements, and the DDD
+   modeling described above (bounded context, ubiquitous language, aggregate
+   root with protected invariants, repository port, domain/application
+   services). The test suite grew from 8 to 38 tests along the way.
+
+All of it is study/portfolio work from December 2026 — no clients, no
+production use, no months of development history behind it.
+
+## Limitations
+
+- Single user, single browser: data lives in `localStorage` (subject to its
+  size limits and to being cleared with site data). Export JSON is the
+  backup/transfer mechanism.
+- Import replaces the whole inventory (after confirmation); there is no
+  merge, no undo and no history/audit trail.
+- Categories are free text, so near-duplicates like "Office" vs "Offices"
+  are different categories; only casing/whitespace differences are unified.
+- No barcode/SKU, pricing, locations, suppliers or stock movements ledger —
+  quantity is a single number adjusted by +1/−1 in the UI.
+- The confirmation step uses the browser's native `confirm()` dialog.

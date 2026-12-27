@@ -1,17 +1,95 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Inventory Control</title>
-<link rel="stylesheet" href="style.css"></head>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory Control</title>
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
 <main>
   <h1>Inventory Control</h1>
-  <form id="add-form">
-    <label>Product <input id="name" required></label>
-    <label>Quantity <input id="quantity" type="number" min="0" value="0" required></label>
-    <button type="submit">Add</button>
-  </form>
-  <label>Search <input id="search" type="search"></label>
-  <ul id="list"></ul>
+  <p id="summary"></p>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p id="error" role="alert"></p>
+
+  <section aria-labelledby="add-heading">
+    <h2 id="add-heading">Add product</h2>
+    <form id="add-form">
+      <div class="field">
+        <label for="name">Product name</label>
+        <input id="name" name="name" required maxlength="80" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <input id="category" name="category" list="category-suggestions" maxlength="40" autocomplete="off" placeholder="Uncategorized">
+        <datalist id="category-suggestions"></datalist>
+      </div>
+      <div class="field">
+        <label for="quantity">Quantity</label>
+        <input id="quantity" name="quantity" type="number" min="0" max="1000000" step="1" value="0" required>
+      </div>
+      <div class="field">
+        <label for="low-stock-threshold">Low-stock alert at or below</label>
+        <input id="low-stock-threshold" name="low-stock-threshold" type="number" min="0" max="1000000" step="1" aria-describedby="threshold-hint" placeholder="Use global threshold">
+        <p class="hint" id="threshold-hint">Leave empty to use the global threshold for this product.</p>
+      </div>
+      <button type="submit">Add product</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="view-heading">
+    <h2 id="view-heading">View products</h2>
+    <div class="controls">
+      <div class="field">
+        <label for="search">Search by name</label>
+        <input id="search" type="search" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="category-filter">Category</label>
+        <select id="category-filter">
+          <option value="">All categories</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sort-order">Sort by</label>
+        <select id="sort-order">
+          <option value="name-asc">Name (A to Z)</option>
+          <option value="name-desc">Name (Z to A)</option>
+          <option value="quantity-asc">Quantity (lowest first)</option>
+          <option value="quantity-desc">Quantity (highest first)</option>
+          <option value="category-asc">Category, then name</option>
+        </select>
+      </div>
+      <div class="field checkbox-field">
+        <input id="low-stock-only" type="checkbox">
+        <label for="low-stock-only">Low stock only</label>
+      </div>
+    </div>
+    <p id="empty-state" hidden></p>
+    <ul id="list" aria-label="Products"></ul>
+  </section>
+
+  <section aria-labelledby="data-heading">
+    <h2 id="data-heading">Settings and data</h2>
+    <form id="global-threshold-form" class="controls">
+      <div class="field">
+        <label for="global-threshold">Global low-stock threshold</label>
+        <input id="global-threshold" name="global-threshold" type="number" min="0" max="1000000" step="1" required aria-describedby="global-threshold-hint">
+        <p class="hint" id="global-threshold-hint">Products without their own alert level are flagged at or below this quantity.</p>
+      </div>
+      <button type="submit">Apply threshold</button>
+    </form>
+    <div class="controls">
+      <button id="export-button" type="button">Export JSON</button>
+      <div class="field">
+        <label for="import-file">Import JSON (replaces current inventory)</label>
+        <input id="import-file" type="file" accept="application/json,.json" aria-describedby="import-hint">
+        <p class="hint" id="import-hint">Accepts files exported by this app and legacy product arrays. Invalid files are rejected without changing the current inventory.</p>
+      </div>
+    </div>
+  </section>
+  <noscript><p>This inventory app needs JavaScript enabled.</p></noscript>
 </main>
 <script src="logic.js"></script>
 <script src="app.js"></script>
