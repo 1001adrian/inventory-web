@@ -1,5 +1,6 @@
 # 📦 Inventory Control — DDD + Object Calisthenics in vanilla JavaScript
 
+[![CI](https://github.com/1001adrian/inventory-web/actions/workflows/ci.yml/badge.svg)](https://github.com/1001adrian/inventory-web/actions/workflows/ci.yml)
 ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?logo=javascript&logoColor=black)
 ![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen)
 ![Dependencies](https://img.shields.io/badge/dependencies-zero-blue)
