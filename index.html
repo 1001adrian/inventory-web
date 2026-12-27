@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Inventory Control</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <h1>Inventory Control</h1>
+  <form id="add-form">
+    <label>Product <input id="name" required></label>
+    <label>Quantity <input id="quantity" type="number" min="0" value="0" required></label>
+    <button type="submit">Add</button>
+  </form>
+  <label>Search <input id="search" type="search"></label>
+  <ul id="list"></ul>
+</main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
